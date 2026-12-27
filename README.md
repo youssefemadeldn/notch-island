@@ -77,10 +77,26 @@ Mac's zone. A Mac set to Tokyo still shows Cairo's times. The coordinates, the
 angles, the zone and the name live together in one `PrayerPlace` value, so the
 schedule and the printed times cannot drift apart.
 
-The six rows are Fajr, الضحى (sunrise), Dhuhr, Asr, Maghrib and Isha. A row that
-has passed is filled green with a check; the header counts down to the next one
-in hours and minutes and keeps counting while the panel is open. After Isha it
+The six rows are Fajr, الضحى, Dhuhr, Asr, Maghrib and Isha. A row that has passed
+is tinted, filled green with a check; the header counts down to the next one in
+hours and minutes and keeps counting while the panel is open. After Isha it
 counts down to tomorrow's Fajr.
+
+الضحى is not sunrise. The row carries the moment the mid-morning prayer begins,
+sunrise plus **25 minutes**, which is what Dar al-Ifta al-Misriyya's fatwa of 25
+December 2023 gives for Egypt, attributing the figure to the Egyptian General
+Authority for Survey, whose angles this card already uses:
+<https://www.dar-alifta.org/ar/fatwa/details/19998>. The offset lives in one
+constant, `PrayerDuha.minutesAfterSunrise`, and is applied in one place,
+`PrayerSchedule.rows()`, so the row, the passed marks and the countdown cannot
+disagree. The astronomical sunrise stays in the schedule, which is what the
+reference test checks against.
+
+The six rows are drawn as equal cells rather than as six loose columns. This is
+the only card that takes the dashboard's leftover width, about 344pt on hover and
+about 504pt open, and six small columns spread across that read as a sparse
+table; the cell is what makes the extra width deliberate, and a tinted cell is
+easier to scan across than a check on its own.
 
 Checked against a published reference for Cairo on two dates, one in winter and
 one in summer, in `Tests/PrayerTimesTests.swift`. That test is the guard: if the
@@ -140,7 +156,7 @@ Habit history is capped at the last 60 days, so the file stays small forever.
 | --- | --- |
 | `DateFormattingTests` | Arabic digits, clock, Hijri conversion, day keys |
 | `NotchLayoutTests` | frame maths: centring on the notch, top edge, clamping |
-| `PrayerTimesTests` | Cairo against a published reference (winter and summer), order of the six, next prayer, wrap to tomorrow, the card's passed marks, countdown text, no schedule inside the polar circle, and that the printed times do not move when the Mac's zone changes |
+| `PrayerTimesTests` | Cairo against a published reference (winter and summer), order of the six, next prayer, wrap to tomorrow, the card's passed marks, countdown text, no schedule inside the polar circle, الضحى at sunrise plus 25 minutes, and that the printed times do not move when the Mac's zone changes |
 | `TaskReducerTests` | add/trim/refuse blank, tick and untick, delete, the count and the ring, the week's completions |
 | `HabitReducerTests` | tap up to target, tap past it, zero target, history pruning, streak with and without today, the seven dots and bars |
 | `PersistenceTests` | round trip through the real file, first launch, damaged file kept, newer version refused, unwritable folder, stats from the stored list |
@@ -210,6 +226,9 @@ Tests/
 - **Clicking outside** is detected with a global mouse monitor. Mouse monitors
   need no Accessibility permission, and they never see clicks that land on the
   island itself.
+- **الضحى is sunrise plus 25 minutes**, from the Egyptian fatwa above, not the
+  sunrise time. If a printed Cairo table shows a different الضحى, it is using a
+  different margin; the number is one constant in `PrayerDuha`.
 - **Two clocks, on purpose.** The clock card follows the Mac's time zone; the
   prayer card follows Cairo's, because that is the city it names. Only the
   prayer card is pinned, and a test flips the process zone to prove it.

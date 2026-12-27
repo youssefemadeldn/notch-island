@@ -1,6 +1,6 @@
 import Foundation
 
-/// The six times on the prayer card, in the order they happen.
+/// The six rows on the prayer card, in the order they happen.
 enum Prayer: String, CaseIterable, Codable, Hashable {
     case fajr
     case sunrise
@@ -10,7 +10,8 @@ enum Prayer: String, CaseIterable, Codable, Hashable {
     case isha
 
     /// الضحى is the mid-morning prayer that follows sunrise, which is the name
-    /// the card used in the first milestone.
+    /// the card uses. Its moment is sunrise plus `PrayerDuha`, not the sunrise
+    /// itself: see `PrayerSchedule.rows()`.
     var arabicName: String {
         switch self {
         case .fajr: return "الفجر"
@@ -23,6 +24,24 @@ enum Prayer: String, CaseIterable, Codable, Hashable {
     }
 }
 
+/// The extra minutes after sunrise that begin صلاة الضحى in Egypt.
+///
+/// Dar al-Ifta al-Misriyya, in a fatwa of 25 December 2023 on the start and end of
+/// الضحى in Egypt, puts its start at about 25 minutes after sunrise and about 4
+/// minutes before Dhuhr. The fatwa attributes the 25 minutes to the Egyptian
+/// General Authority for Survey, which is the same authority whose Fajr and Isha
+/// angles this calculation uses: a spear's length is about 5° of solar altitude at
+/// Egypt's latitudes, at roughly 4 minutes a degree, plus a margin.
+///
+///   https://www.dar-alifta.org/ar/fatwa/details/19998
+enum PrayerDuha {
+    static let minutesAfterSunrise = 25
+
+    static var offset: TimeInterval {
+        TimeInterval(minutesAfterSunrise) * 60
+    }
+}
+
 /// One prayer and the moment it falls on.
 struct PrayerEntry: Equatable {
     var prayer: Prayer
@@ -32,18 +51,32 @@ struct PrayerEntry: Equatable {
 /// A full day of prayer times for one place.
 struct PrayerSchedule: Equatable {
 
-    /// Local midnight of the day this was calculated for.
+    /// Local midnight of the day this was calculated for, in the place's zone.
     var day: Date
-    /// The six entries, in order.
+    /// The six astronomical times, in order. Sunrise here is the real sunrise.
     var entries: [PrayerEntry]
 
+    /// The astronomical moment of one time.
     func date(for prayer: Prayer) -> Date? {
         entries.first { $0.prayer == prayer }?.date
     }
 
-    /// The first prayer still to come today, or nil once Isha has passed.
+    /// The six rows the card draws.
+    ///
+    /// The sunrise row carries the moment الضحى begins, which is a spear's length
+    /// after sunrise, not sunrise itself. The offset is applied here, once, so the
+    /// row, the passed marks and the countdown all agree. The astronomical sunrise
+    /// stays untouched in `entries`.
+    func rows(duhaOffset: TimeInterval = PrayerDuha.offset) -> [PrayerEntry] {
+        entries.map { entry in
+            guard entry.prayer == .sunrise else { return entry }
+            return PrayerEntry(prayer: .sunrise, date: entry.date.addingTimeInterval(duhaOffset))
+        }
+    }
+
+    /// The first row still to come today, or nil once Isha has passed.
     func next(after now: Date) -> PrayerEntry? {
-        entries.first { $0.date > now }
+        rows().first { $0.date > now }
     }
 
     /// Calculates a day. Nil when the place or the date cannot produce all six
@@ -84,13 +117,13 @@ struct PrayerSchedule: Equatable {
     }
 }
 
-/// Which prayer the card counts down to.
+/// Which row the card counts down to.
 enum PrayerTimeline {
 
-    /// Today's next prayer, and after Isha, tomorrow's Fajr.
+    /// Today's next row, and after Isha, tomorrow's Fajr.
     static func next(now: Date, today: PrayerSchedule, tomorrow: PrayerSchedule?) -> PrayerEntry? {
         if let entry = today.next(after: now) { return entry }
-        return tomorrow?.entries.first
+        return tomorrow?.rows().first
     }
 }
 
@@ -116,6 +149,7 @@ struct PrayerSnapshot: Equatable {
         total > 0 ? Double(passedCount) / Double(total) : 0
     }
 
+    /// "٣/٦" for the card's title row.
     var passedSummary: String {
         "\(ArabicDateFormat.arabicDigits(passedCount))/\(ArabicDateFormat.arabicDigits(total))"
     }
@@ -136,7 +170,7 @@ struct PrayerSnapshot: Equatable {
         next: PrayerEntry?,
         timeZone: TimeZone = .current
     ) -> PrayerSnapshot {
-        let times = schedule.entries.map { entry in
+        let times = schedule.rows().map { entry in
             PrayerTime(
                 prayer: entry.prayer,
                 time: ArabicDateFormat.prayerClock(entry.date, timeZone: timeZone),

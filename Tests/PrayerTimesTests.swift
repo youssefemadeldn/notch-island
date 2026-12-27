@@ -256,6 +256,56 @@ final class PrayerTimesTests: XCTestCase {
         XCTAssertTrue(snapshot.remaining.isEmpty)
     }
 
+    // MARK: الضحى
+
+    func testDuhaIsSunrisePlusTheEgyptianOffset() {
+        guard let schedule = cairoSchedule() else {
+            XCTFail("No schedule was calculated")
+            return
+        }
+        guard let sunrise = schedule.date(for: .sunrise) else {
+            XCTFail("No sunrise in the schedule")
+            return
+        }
+        guard let duha = schedule.rows().first(where: { $0.prayer == .sunrise }) else {
+            XCTFail("No row for الضحى")
+            return
+        }
+
+        // Dar al-Ifta al-Misriyya, fatwa of 25 December 2023, attributing the
+        // figure to the Egyptian General Authority for Survey: about 25 minutes
+        // after sunrise. The number is written out here on purpose, so changing
+        // the constant cannot pass silently.
+        XCTAssertEqual(duha.date.timeIntervalSince(sunrise), 25 * 60, accuracy: 0.5)
+
+        // Sunrise 06:49 becomes 07:14 on the card, and the row keeps its place
+        // between Fajr and Dhuhr.
+        let snapshot = PrayerSnapshot.make(
+            schedule: schedule,
+            now: makeDate(hour: 6, minute: 0),
+            next: nil,
+            timeZone: cairoTimeZone
+        )
+        XCTAssertEqual(snapshot.times.map { $0.name }, ["الفجر", "الضحى", "الظهر", "العصر", "المغرب", "العشاء"])
+        XCTAssertEqual(snapshot.times.map { $0.time }, ["5:17", "7:14", "11:56", "2:44", "5:03", "6:26"])
+    }
+
+    func testTheCountdownAimsAtDuhaNotAtSunrise() {
+        guard let schedule = cairoSchedule() else {
+            XCTFail("No schedule was calculated")
+            return
+        }
+        guard let next = schedule.next(after: makeDate(hour: 6, minute: 0)),
+              let sunrise = schedule.date(for: .sunrise) else {
+            XCTFail("No row to count down to")
+            return
+        }
+
+        // 06:00 is after Fajr and before الضحى, so the card counts down to الضحى.
+        XCTAssertEqual(next.prayer, .sunrise)
+        XCTAssertEqual(next.date.timeIntervalSince(sunrise), 25 * 60, accuracy: 0.5)
+    }
+
     // MARK: Pinned to Cairo, not to the Mac
 
     func testRenderedTimesDoNotMoveWhenTheSystemZoneChanges() {
