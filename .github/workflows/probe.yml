@@ -6,9 +6,15 @@ on:
   workflow_dispatch:
 
 jobs:
+  probe-ubuntu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Say hello
+        run: echo "ubuntu probe ok"
   probe-macos:
     runs-on: macos-14
     timeout-minutes: 10
     steps:
       - name: Say hello
-        run: echo "macos probe ok"; sw_vers; xcodebuild -version
+        run: echo "macos probe ok"
