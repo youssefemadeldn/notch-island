@@ -6,7 +6,7 @@ struct ExpandedView: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            DashboardView(model: model, expanded: true)
+            DashboardView(model: model, store: model.store, expanded: true, onTap: nil)
 
             TabBarView(activeIndex: 0)
         }

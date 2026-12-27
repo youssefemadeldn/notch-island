@@ -1,14 +1,21 @@
 import SwiftUI
 
 /// المشغل: what is playing right now.
+///
+/// The track is still fixed, but the transport is real state: the middle button
+/// toggles play and pause and the icon follows it. The two skip buttons are
+/// drawn muted because there is nothing to skip to yet.
 struct PlayerCard: View {
     var track: PlayerTrack
+    var isPlaying: Bool
+    var onTogglePlayback: () -> Void
     var compact: Bool
+    var onTap: (() -> Void)? = nil
 
     private var palette: Palette { Palette.island }
 
     var body: some View {
-        CardShell(title: "المشغل", trailing: nil) {
+        CardShell(title: "المشغل", trailing: isPlaying ? "يشتغل" : "متوقف", onTap: onTap) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
                     artwork
@@ -34,11 +41,23 @@ struct PlayerCard: View {
 
                 HStack(spacing: 16) {
                     Image(systemName: "backward.fill")
-                    Image(systemName: "pause.fill")
+                        .foregroundStyle(palette.tertiaryText)
+
+                    Button(action: onTogglePlayback) {
+                        Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                            .foregroundStyle(palette.primaryText)
+                            .frame(width: 24, height: 24)
+                            .background(
+                                Circle().fill(palette.cardRaised)
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .help(isPlaying ? "إيقاف مؤقت" : "تشغيل")
+
                     Image(systemName: "forward.fill")
+                        .foregroundStyle(palette.tertiaryText)
                 }
                 .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(palette.primaryText)
             }
         }
     }

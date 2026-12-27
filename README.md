@@ -1,14 +1,17 @@
-# Notch Island — milestone 1
+# Notch Island — milestone 2
 
 A native macOS notch island: a borderless panel that sits under the MacBook
 notch, shows a live clock, expands into a five-card Arabic dashboard on hover
-and opens wider on click.
+and opens wider on click. The cards are real now: prayer times calculated for
+Cairo, a task list you can add to and tick off, habits that count, and a player
+whose transport toggles. What you create is saved to disk and comes back after a
+relaunch.
 
 Swift + SwiftUI, with the window itself done in AppKit (`NSPanel`). Not a web
 view, not Flutter, not a menu bar extra pretending to be a window.
 
 Target: **macOS 14.0**, Apple Silicon or Intel, **no App Sandbox**, **no signing
-team**.
+team**, **no third-party dependency**.
 
 ---
 
@@ -20,12 +23,14 @@ xcodegen generate
 open NotchIsland.xcodeproj
 ```
 
-Then pick the **NotchIsland** scheme and press **Cmd-R**.
+Then pick the **NotchIsland** scheme and press **Cmd-R**. **Cmd-U** runs the
+tests.
 
 The project file is generated from `project.yml` on purpose: a hand-written
 `.xcodeproj` is fragile, and `project.yml` is a file you can actually read and
-diff. If you change a file name or add a source file, run `xcodegen generate`
-again. There is no `.xcodeproj` in this zip.
+diff. `project.yml` lists whole folders (`NotchIsland`, `Tests`), so a new source
+file is picked up by `xcodegen generate` with no edit. There is no `.xcodeproj`
+in this repo.
 
 Xcode may ask about signing the first time. Nothing is needed: the project is
 set to `CODE_SIGNING_ALLOWED = NO` with no development team. If Xcode still
@@ -43,6 +48,10 @@ complains, set Signing to **Sign to Run Locally** and pick no team.
 3. when it finishes, download the **NotchIsland-macOS** artifact, unzip it and
    you have `NotchIsland.app`.
 
+macOS minutes need a payment method on the GitHub account. Without one the
+macOS job is cancelled a few seconds after it starts and nothing is built, so on
+a free account the build has to be the local one above.
+
 The app inside the zip is ad-hoc signed, not notarized, so Gatekeeper will
 refuse it on first launch. Either right-click the app and choose **Open**, or:
 
@@ -50,61 +59,83 @@ refuse it on first launch. Either right-click the app and choose **Open**, or:
 xattr -dr com.apple.quarantine /path/to/NotchIsland.app
 ```
 
-The runner is Apple Silicon, so the artifact is an arm64 build. Building in
-Xcode gives you a native build for your own Mac.
+---
+
+## The five cards
+
+**Prayer times, calculated.** No network, no API key, no table of dates. The
+solar equations in `Model/PrayerMath.swift` give the sun's declination and the
+equation of time, and from those the hour angle at which the sun sits at each
+prayer's altitude. The parameters are the **Egyptian General Authority of
+Survey**: 19.5° at Fajr, 17.5° at Isha, the Shafi'i shadow factor at Asr. The
+coordinates are Cairo (30.0444, 31.2357), and the UTC offset is read from the
+date, so the summer time shift comes out right.
+
+The six rows are Fajr, الضحى (sunrise), Dhuhr, Asr, Maghrib and Isha. A row that
+has passed is filled green with a check; the header counts down to the next one
+in hours and minutes and keeps counting while the panel is open. After Isha it
+counts down to tomorrow's Fajr.
+
+Checked against a published reference for Cairo on two dates, one in winter and
+one in summer, in `Tests/PrayerTimesTests.swift`. That test is the guard: if the
+maths ever drifts, it goes red instead of showing a wrong time.
+
+**Tasks.** Type in the field and press Return (or the + button) to add. Tap the
+circle to tick it done, the x to delete it. The ring, the header count and the
+"N من M خلصوا" line are all computed from the list itself, so they cannot drift
+from it.
+
+**Habits.** One tap on a habit counts one for today; once the daily target is
+reached the next tap clears the day back to zero, so a miscount is one tap away
+from undone. The seven dots are the last seven days finished or not, the bars are
+the last seven days' progress, and the flame is the streak of consecutive
+finished days. A day that is not finished yet does not break the streak, so it
+does not reset at midnight.
+
+**Clock.** Ticks every second. The Gregorian line and the Hijri date are
+recomputed only when the calendar day changes. The Hijri date uses the Umm
+al-Qura calendar with Arabic month names and Arabic-Indic digits.
+
+**Player.** Still a fixed track, and it says so. The middle transport button
+toggles play and pause, and the header follows it.
 
 ---
 
-## What milestone 1 does
+## What you create is saved
 
-**The window.** A borderless, non-activating `NSPanel` at `.statusBar` level, so
-it draws above the menu bar. It joins every Space, shows over full-screen apps,
-never appears in the Dock or the app switcher (`LSUIElement` plus an `.accessory`
-activation policy), and clicking it does not activate the app, so the app
-underneath keeps its menus and its Dock highlight.
+`~/Library/Application Support/NotchIsland/state.json`
 
-**Placement.** Read from the notch itself: `NSScreen.safeAreaInsets.top` gives
-the notch height, and `auxiliaryTopLeftArea` / `auxiliaryTopRightArea` give the
-menu bar strips either side of it, so the notch is what is left between them.
-That gives both the width and the exact centre. On a Mac without a notch (or an
-external display) it falls back to the menu bar height and a centred 240 pt pill.
-Screen changes are observed and the panel re-places itself.
+One small JSON document holding the tasks and the habits, written whole and
+**atomically** after every change and read once at launch. No `UserDefaults` for
+either collection: a defaults domain is for settings, and a list you built
+deserves a file you can read, copy and back up.
 
-**Shape.** Only the bottom corners are rounded, so the top edge is flush with
-the screen edge.
+The failure paths are deliberate, because a store that loses a week of lists is
+worse than one that forgets an afternoon:
 
-**Three states.**
+- no file yet → the first launch seeds the three habits and no tasks;
+- a file that cannot be read → moved aside to `state.unreadable.json`, never
+  silently overwritten, and the app starts on the defaults;
+- a file written by a newer build → treated the same way, not half-read;
+- a folder that cannot be written → the app keeps working in memory and logs it.
 
-| State | Trigger | Size |
-| --- | --- | --- |
-| Collapsed | resting | the width of the notch, 30 pt tall, live clock |
-| Hover | mouse over it | 1180 pt wide, five-card dashboard |
-| Expanded | click | 1340 pt wide, bigger cards plus the tab strip |
-
-Clicking outside (any click in another app) or pressing Escape collapses it.
-The window resize and the SwiftUI content animate together on the same timing.
-
-**Five cards, right to left:** player, clock, prayer, habits, tasks — laid out in
-Arabic with `layoutDirection = .rightToLeft` on the root view, so the first card
-in the `HStack` is the rightmost on screen. Nothing is flipped by hand.
-
-**The clock ticks.** A one-second timer drives it; the Gregorian and Hijri dates
-are recomputed only when the day changes. The Hijri date uses the Umm al-Qura
-calendar (`Calendar(identifier: .islamicUmmAlQura)`) with Arabic month names and
-Arabic-Indic digits.
-
-**Menu bar item** with Quit. That is all it has in this milestone.
+Habit history is capped at the last 60 days, so the file stays small forever.
 
 ---
 
-## What is not built yet
+## Tests
 
-Static sample data throughout, except the clock and the Hijri date. Not yet real:
-the player (no Music or Spotify), prayer times (no location or API), habits and
-tasks (no store), the tab strip (only the dashboard tab exists, the rest are
-placeholders), and every other feature on the site — music and Quran, timer,
-files and AirDrop, clipboard, notes, device monitor, apps grid, the eight tabs
-and the settings window.
+`Cmd-U` runs them. The suite covers what can be checked without a screen:
+
+| File | What it pins down |
+| --- | --- |
+| `DateFormattingTests` | Arabic digits, clock, Hijri conversion, day keys |
+| `NotchLayoutTests` | frame maths: centring on the notch, top edge, clamping |
+| `PrayerTimesTests` | Cairo against a published reference (winter and summer), order of the six, next prayer, wrap to tomorrow, the card's passed marks, countdown text, no schedule inside the polar circle |
+| `TaskReducerTests` | add/trim/refuse blank, tick and untick, delete, the count and the ring, the week's completions |
+| `HabitReducerTests` | tap up to target, tap past it, zero target, history pruning, streak with and without today, the seven dots and bars |
+| `PersistenceTests` | round trip through the real file, first launch, damaged file kept, newer version refused, unwritable folder, stats from the stored list |
+| `HijriDateTests` | 27 December 2026 against the Umm al-Qura reference (18 Rajab 1448), and that the month walks forward a day at a time |
 
 ---
 
@@ -121,21 +152,33 @@ NotchIsland/
   Panel/PanelController.swift        positioning, resizing, hover/click/Escape
   Panel/NotchLayout.swift            pure geometry maths, no AppKit
   Panel/NotchGeometry.swift          reads the notch out of NSScreen
-  Model/AppModel.swift               view model: state, live clock, Hijri date
+  Model/AppModel.swift               view model: state, clock, prayer schedule, player
   Model/IslandState.swift            collapsed / hover / expanded
   Model/Palette.swift                the one dark surface, accents, animation timing
-  Model/DateFormatting.swift         Arabic digits, clock, Gregorian, Hijri
-  Model/SampleData.swift             the sample content
-  Views/IslandRootView.swift         root, RTL environment, hover and tap
+  Model/DateFormatting.swift         Arabic digits, clock, dates, countdown
+  Model/DayKey.swift                 "2026-12-27" day keys, sortable as strings
+  Model/PrayerMath.swift             the solar maths, no dates, no UI
+  Model/PrayerSchedule.swift         a day of times, the next prayer, the card's state
+  Model/Tasks.swift                  TaskItem, the task rules, the two numbers
+  Model/Habits.swift                 HabitItem, the habit rules, the streak
+  Model/PersistedState.swift         the shape of the JSON file
+  Model/IslandStore.swift            the file: load, save, add, tick, delete, count
+  Model/SampleData.swift             the fixed track, the habits a first launch starts with
+  Views/IslandRootView.swift         root, RTL environment, hover, surface tap
   Views/CollapsedView.swift          the pill
   Views/DashboardView.swift          the five cards
   Views/ExpandedView.swift           dashboard plus tab strip
   Views/TabBarView.swift             the tab strip
   Views/Cards/*.swift                one file per card
-  Views/Components/*.swift           card frame, island shape, ring, bars
+  Views/Components/*.swift           card frame, island shape, ring, bars, day dots
 Tests/
-  DateFormattingTests.swift          Arabic digits, clock, Hijri conversion
-  NotchLayoutTests.swift             frame maths: centring, top edge, clamping
+  DateFormattingTests.swift
+  NotchLayoutTests.swift
+  PrayerTimesTests.swift
+  HijriDateTests.swift
+  TaskReducerTests.swift
+  HabitReducerTests.swift
+  PersistenceTests.swift
 ```
 
 ---
@@ -143,9 +186,14 @@ Tests/
 ## Things worth knowing
 
 - **Escape needs the panel to be key.** While the panel is open it becomes key,
-  which is the only way a keystroke can reach it without asking for
-  Accessibility permission. Collapsed and hover states never take the keyboard.
-  If Escape ever does nothing, clicking outside still closes it.
+  which is the only way a keystroke can reach it without asking for Accessibility
+  permission. Collapsed and hover states never take the keyboard.
+- **The task field needs the open panel.** A text field in a window that is not
+  key cannot take typing, so on hover the card shows an *إضافة مهمة* button that
+  opens the panel instead of a field that would look alive and do nothing.
+- **Clicks.** The tap that opens the island sits on the panel surface, not on the
+  cards, so the buttons, the field and each card's own tap never compete with it.
+  Clicking outside, or Escape, closes it.
 - **Clicking outside** is detected with a global mouse monitor. Mouse monitors
   need no Accessibility permission, and they never see clicks that land on the
   island itself.
@@ -161,3 +209,6 @@ Tests/
   build first; run the NotchIsland scheme, not the test target on its own.
 - A source file you renamed is missing from the project — run
   `xcodegen generate` again.
+- The prayer times look off by an hour — check the Mac's time zone. The
+  calculation follows the system zone for the date, which is what makes Cairo's
+  summer time come out right.
