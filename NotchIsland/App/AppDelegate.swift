@@ -2,7 +2,9 @@ import AppKit
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
 
-    private let model = AppModel()
+    // Built on first use, so a test-host launch never touches the real
+    // Application Support file.
+    private lazy var model = AppModel()
     private var panelController: PanelController?
     private var statusItemController: StatusItemController?
 

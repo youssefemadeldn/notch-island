@@ -86,6 +86,36 @@ enum ArabicDateFormat {
         return "\(arabicDigits(parts.day)) \(month)"
     }
 
+    /// "5:17" for the prayer card: twelve hour, no meridiem, because the six
+    /// rows run in order and the half of the day is already clear from where a
+    /// row sits.
+    static func prayerClock(_ date: Date, timeZone: TimeZone = .current) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let components = calendar.dateComponents([.hour, .minute], from: date)
+        let hour24 = components.hour ?? 0
+        let minute = components.minute ?? 0
+        var hour12 = hour24 % 12
+        if hour12 == 0 { hour12 = 12 }
+        return String(format: "%d:%02d", hour12, minute)
+    }
+
+    /// "7 س 42 د" left until a prayer.
+    ///
+    /// Rounds up, so it never reads "0 د" while there is still time to go.
+    static func countdown(until date: Date, now: Date) -> String {
+        let seconds = date.timeIntervalSince(now)
+        guard seconds > 0 else { return "0 د" }
+
+        let totalMinutes = max(1, Int((seconds / 60).rounded(.up)))
+        let hours = totalMinutes / 60
+        let minutes = totalMinutes % 60
+        if hours > 0 {
+            return "\(hours) س \(minutes) د"
+        }
+        return "\(minutes) د"
+    }
+
     /// A stable key for "which calendar day is this", used to avoid
     /// re-formatting the dates on every clock tick.
     static func dayKey(for date: Date, calendar: Calendar = Calendar(identifier: .gregorian)) -> String {

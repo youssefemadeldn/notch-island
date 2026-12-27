@@ -34,6 +34,20 @@ enum IslandAccent {
     static let purple = Color(red: 0.65, green: 0.45, blue: 1.00)
 }
 
+extension IslandAccent {
+    /// The accent a habit stored by name. An unknown name falls back to green
+    /// rather than failing, so a hand-edited JSON file still opens.
+    static func color(named name: String) -> Color {
+        switch name {
+        case "pink": return pink
+        case "blue": return blue
+        case "amber": return amber
+        case "purple": return purple
+        default: return green
+        }
+    }
+}
+
 /// One place for the timing of every transition, so the window resize in
 /// `PanelController` and the SwiftUI animation stay in step.
 enum IslandAnimation {

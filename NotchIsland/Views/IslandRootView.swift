@@ -9,18 +9,25 @@ struct IslandRootView: View {
 
     var body: some View {
         ZStack(alignment: .top) {
+            // The tap lives on the panel surface itself, never above the cards.
+            // That way a button, the task field or a card's own tap gets its
+            // click and nothing else does: no gesture is competing with them.
             IslandBackground()
+                .contentShape(Rectangle())
+                .onTapGesture(perform: onTap)
 
             content
                 .padding(.top, model.notchHeight)
                 .padding(.horizontal, 10)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                // The resting pill is decoration: a click anywhere on it has to
+                // reach the surface underneath and open the island.
+                .allowsHitTesting(model.state != .collapsed)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .environment(\.layoutDirection, .rightToLeft)
         .contentShape(Rectangle())
         .onHover(perform: onHover)
-        .onTapGesture(perform: onTap)
         .animation(IslandAnimation.state, value: model.state)
     }
 
@@ -31,7 +38,7 @@ struct IslandRootView: View {
             CollapsedView(model: model)
 
         case .hover:
-            DashboardView(model: model, expanded: false)
+            DashboardView(model: model, store: model.store, expanded: false, onTap: onTap)
 
         case .expanded:
             ExpandedView(model: model)
