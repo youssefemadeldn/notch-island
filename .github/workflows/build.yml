@@ -1,0 +1,83 @@
+name: Build
+
+on:
+  push:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and test
+    # macos-14 ships Xcode 15 and the macOS 14 SDK, which is the deployment
+    # target. The runner is Apple Silicon, which is what notched Macs are.
+    runs-on: macos-14
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Cache Homebrew downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/Homebrew
+          key: ${{ runner.os }}-homebrew-xcodegen-v1
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate the Xcode project
+        run: xcodegen generate
+
+      - name: Build the app
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project NotchIsland.xcodeproj \
+            -scheme NotchIsland \
+            -configuration Release \
+            -destination 'platform=macOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            -quiet
+
+      - name: Run the unit tests
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project NotchIsland.xcodeproj \
+            -scheme NotchIsland \
+            -destination 'platform=macOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            -quiet
+
+      - name: Sign the app ad hoc
+        run: |
+          APP="build/Build/Products/Release/NotchIsland.app"
+          test -d "$APP"
+          codesign --force --sign - --timestamp=none "$APP"
+          codesign --verify --verbose=2 "$APP"
+
+      - name: Zip the app
+        run: |
+          ditto -c -k --sequesterRsrc --keepParent \
+            build/Build/Products/Release/NotchIsland.app \
+            NotchIsland-macOS.zip
+          ls -lh NotchIsland-macOS.zip
+
+      - name: Upload the app
+        uses: actions/upload-artifact@v4
+        with:
+          name: NotchIsland-macOS
+          path: NotchIsland-macOS.zip
+          if-no-files-found: error
+          retention-days: 14
