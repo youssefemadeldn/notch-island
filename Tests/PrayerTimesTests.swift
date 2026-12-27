@@ -1,4 +1,5 @@
 import XCTest
+import Foundation
 @testable import NotchIsland
 
 /// The prayer times are checked against a published reference for Cairo, so a
@@ -253,6 +254,49 @@ final class PrayerTimesTests: XCTestCase {
         XCTAssertEqual(snapshot.passedCount, 6)
         XCTAssertTrue(snapshot.nextName.isEmpty)
         XCTAssertTrue(snapshot.remaining.isEmpty)
+    }
+
+    // MARK: Pinned to Cairo, not to the Mac
+
+    func testRenderedTimesDoNotMoveWhenTheSystemZoneChanges() {
+        // 10:00 UTC is noon in Cairo on 27 December 2026. Built from UTC so the
+        // test itself does not depend on the process zone.
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
+
+        guard let moment = utc.date(from: DateComponents(year: 2026, month: 12, day: 27, hour: 10)) else {
+            XCTFail("Could not build the test moment")
+            return
+        }
+
+        let original = NSTimeZone.default
+        defer { NSTimeZone.default = original }
+
+        func renderedTimes(withSystemZone zone: String) -> [String] {
+            NSTimeZone.default = TimeZone(identifier: zone) ?? original
+
+            guard let schedule = PrayerPlace.cairo.schedule(for: moment) else { return [] }
+            let tomorrow = PrayerPlace.cairo.scheduleForTomorrow(after: moment)
+            let next = PrayerTimeline.next(now: moment, today: schedule, tomorrow: tomorrow)
+            let snapshot = PrayerPlace.cairo.snapshot(schedule: schedule, now: moment, next: next)
+            return snapshot.times.map { $0.time }
+        }
+
+        let tokyo = renderedTimes(withSystemZone: "Asia/Tokyo")
+        let losAngeles = renderedTimes(withSystemZone: "America/Los_Angeles")
+
+        XCTAssertEqual(tokyo, losAngeles, "the card must not follow the Mac's zone")
+        XCTAssertEqual(
+            tokyo,
+            ["5:17", "6:49", "11:56", "2:44", "5:03", "6:26"],
+            "the card shows Cairo's times whatever zone the Mac is in"
+        )
+    }
+
+    func testPrayerPlaceKeepsTheZoneTheTimesArePrintedIn() {
+        XCTAssertEqual(PrayerPlace.cairo.timeZone.identifier, "Africa/Cairo")
+        XCTAssertEqual(PrayerPlace.cairo.name, "القاهرة")
+        XCTAssertEqual(PrayerPlace.cairo.calendar.timeZone.identifier, "Africa/Cairo")
     }
 
     func testCountdownFormatting() {

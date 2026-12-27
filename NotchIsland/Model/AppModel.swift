@@ -20,6 +20,8 @@ final class AppModel: ObservableObject {
 
     // MARK: Live clock
 
+    /// The Mac's own clock, in the Mac's own zone. This is the one thing on the
+    /// island that follows the system, because it is his clock.
     @Published private(set) var clockTime: String = "9:41"
     @Published private(set) var clockMeridiem: String = "م"
     @Published private(set) var gregorianDate: String = ""
@@ -32,9 +34,11 @@ final class AppModel: ObservableObject {
     /// republishes when something visible actually changed, so the countdown
     /// moves once a minute instead of redrawing every card every second.
     @Published private(set) var prayer: PrayerSnapshot = .empty
-    /// The city the calculation is for. Shown on the card so the times are
-    /// never mistaken for somewhere else's.
-    let prayerPlace = "القاهرة"
+
+    /// Where the card's times come from. The place carries its own time zone, so
+    /// the day boundary, the UTC offset and the six printed times all come from
+    /// Cairo's clock, never from the Mac's.
+    let prayerPlace: PrayerPlace
 
     // MARK: Player
 
@@ -47,21 +51,26 @@ final class AppModel: ObservableObject {
 
     // MARK: Private
 
-    private let calendar: Calendar
-    private let timeZone: TimeZone
+    private let clockTimeZone: TimeZone
+    private let clockCalendar: Calendar
     private var clockTimer: Timer?
     private var currentDayKey = ""
     private var prayerDayKey = ""
     private var todaySchedule: PrayerSchedule?
     private var tomorrowSchedule: PrayerSchedule?
 
-    init(store: IslandStore = IslandStore(), timeZone: TimeZone = .current) {
+    init(
+        store: IslandStore = IslandStore(),
+        clockTimeZone: TimeZone = .current,
+        prayerPlace: PrayerPlace = .cairo
+    ) {
         self.store = store
-        self.timeZone = timeZone
+        self.clockTimeZone = clockTimeZone
+        self.prayerPlace = prayerPlace
 
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = timeZone
-        self.calendar = calendar
+        calendar.timeZone = clockTimeZone
+        self.clockCalendar = calendar
 
         refreshClock(now: Date())
         refreshPrayers(now: Date())
@@ -100,16 +109,16 @@ final class AppModel: ObservableObject {
     }
 
     private func refreshClock(now: Date) {
-        let clock = ArabicDateFormat.clockTime(from: now, calendar: calendar)
+        let clock = ArabicDateFormat.clockTime(from: now, calendar: clockCalendar)
         if clockTime != clock.time { clockTime = clock.time }
         if clockMeridiem != clock.meridiem { clockMeridiem = clock.meridiem }
 
         // The dates only change at midnight; formatting them once a second
         // would publish needless updates to every card.
-        let dayKey = ArabicDateFormat.dayKey(for: now, calendar: calendar)
+        let dayKey = ArabicDateFormat.dayKey(for: now, calendar: clockCalendar)
         if dayKey != currentDayKey {
             currentDayKey = dayKey
-            gregorianDate = ArabicDateFormat.gregorianLine(for: now, calendar: calendar)
+            gregorianDate = ArabicDateFormat.gregorianLine(for: now, calendar: clockCalendar)
             hijriDate = ArabicDateFormat.hijriLine(for: now, calendar: hijriCalendar)
             hijriShortDate = ArabicDateFormat.hijriShort(for: now, calendar: hijriCalendar)
         }
@@ -119,30 +128,25 @@ final class AppModel: ObservableObject {
 
     private var hijriCalendar: Calendar {
         var calendar = Calendar(identifier: .islamicUmmAlQura)
-        calendar.timeZone = timeZone
+        calendar.timeZone = clockTimeZone
         return calendar
     }
 
+    /// Everything here goes through `prayerPlace`, so the schedule and the six
+    /// printed times are pinned to the same zone by construction.
     private func refreshPrayers(now: Date) {
-        let dayKey = DayKey.key(for: now, calendar: calendar)
+        let dayKey = prayerPlace.dayKey(for: now)
 
         if dayKey != prayerDayKey || todaySchedule == nil {
             prayerDayKey = dayKey
-            todaySchedule = PrayerSchedule.make(day: now, timeZone: timeZone, calendar: calendar)
-            if let tomorrow = calendar.date(byAdding: .day, value: 1, to: now) {
-                tomorrowSchedule = PrayerSchedule.make(day: tomorrow, timeZone: timeZone, calendar: calendar)
-            }
+            todaySchedule = prayerPlace.schedule(for: now)
+            tomorrowSchedule = prayerPlace.scheduleForTomorrow(after: now)
         }
 
         guard let today = todaySchedule else { return }
 
         let next = PrayerTimeline.next(now: now, today: today, tomorrow: tomorrowSchedule)
-        let snapshot = PrayerSnapshot.make(
-            schedule: today,
-            now: now,
-            next: next,
-            timeZone: timeZone
-        )
+        let snapshot = prayerPlace.snapshot(schedule: today, now: now, next: next)
         if snapshot != prayer { prayer = snapshot }
     }
 }

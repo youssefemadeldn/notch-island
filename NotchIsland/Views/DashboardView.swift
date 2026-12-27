@@ -27,7 +27,7 @@ struct DashboardView: View {
 
             PrayerCard(
                 snapshot: model.prayer,
-                place: model.prayerPlace,
+                place: model.prayerPlace.name,
                 compact: !expanded,
                 onTap: tapAction
             )

@@ -71,6 +71,12 @@ Survey**: 19.5° at Fajr, 17.5° at Isha, the Shafi'i shadow factor at Asr. The
 coordinates are Cairo (30.0444, 31.2357), and the UTC offset is read from the
 date, so the summer time shift comes out right.
 
+The card says القاهرة, so it is pinned to Cairo's clock: the day boundary, the
+UTC offset and the six printed times all come from `Africa/Cairo`, never from the
+Mac's zone. A Mac set to Tokyo still shows Cairo's times. The coordinates, the
+angles, the zone and the name live together in one `PrayerPlace` value, so the
+schedule and the printed times cannot drift apart.
+
 The six rows are Fajr, الضحى (sunrise), Dhuhr, Asr, Maghrib and Isha. A row that
 has passed is filled green with a check; the header counts down to the next one
 in hours and minutes and keeps counting while the panel is open. After Isha it
@@ -134,7 +140,7 @@ Habit history is capped at the last 60 days, so the file stays small forever.
 | --- | --- |
 | `DateFormattingTests` | Arabic digits, clock, Hijri conversion, day keys |
 | `NotchLayoutTests` | frame maths: centring on the notch, top edge, clamping |
-| `PrayerTimesTests` | Cairo against a published reference (winter and summer), order of the six, next prayer, wrap to tomorrow, the card's passed marks, countdown text, no schedule inside the polar circle |
+| `PrayerTimesTests` | Cairo against a published reference (winter and summer), order of the six, next prayer, wrap to tomorrow, the card's passed marks, countdown text, no schedule inside the polar circle, and that the printed times do not move when the Mac's zone changes |
 | `TaskReducerTests` | add/trim/refuse blank, tick and untick, delete, the count and the ring, the week's completions |
 | `HabitReducerTests` | tap up to target, tap past it, zero target, history pruning, streak with and without today, the seven dots and bars |
 | `PersistenceTests` | round trip through the real file, first launch, damaged file kept, newer version refused, unwritable folder, stats from the stored list |
@@ -163,6 +169,7 @@ NotchIsland/
   Model/DayKey.swift                 "2026-12-27" day keys, sortable as strings
   Model/TransportGlyph.swift         which way the skip arrows point, per layout direction
   Model/PrayerMath.swift             the solar maths, no dates, no UI
+  Model/PrayerPlace.swift            the city: coordinates, angles, zone, name
   Model/PrayerSchedule.swift         a day of times, the next prayer, the card's state
   Model/Tasks.swift                  TaskItem, the task rules, the two numbers
   Model/Habits.swift                 HabitItem, the habit rules, the streak
@@ -203,6 +210,9 @@ Tests/
 - **Clicking outside** is detected with a global mouse monitor. Mouse monitors
   need no Accessibility permission, and they never see clicks that land on the
   island itself.
+- **Two clocks, on purpose.** The clock card follows the Mac's time zone; the
+  prayer card follows Cairo's, because that is the city it names. Only the
+  prayer card is pinned, and a test flips the process zone to prove it.
 - **The Hijri date** comes from Foundation's Umm al-Qura table, which is
   calculated rather than sighted. It can differ by a day from a local
   announcement of the month.
