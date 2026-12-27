@@ -1,10 +1,17 @@
 import SwiftUI
 
-/// الصلاة: the next prayer and its countdown, the six times for today, and
-/// which of them have already passed.
+/// الصلاة: the next prayer and its countdown, and the six times for today.
 ///
-/// Every number here comes from `PrayerSnapshot`, which is built from the
-/// astronomical calculation in `PrayerMath` for Cairo. No network, no key.
+/// Every number comes from `PrayerSnapshot`, which is built from the
+/// astronomical calculation in `PrayerMath`, pinned to Cairo's clock by
+/// `PrayerPlace`. No network, no key.
+///
+/// This is the only card that takes the dashboard's leftover width, about 344pt
+/// on hover and about 504pt when open. Six small columns floating in that read as
+/// a sparse table, so each row is drawn as an equal cell that fills its share:
+/// the cell is what makes the extra width deliberate instead of empty, and the
+/// passed ones are tinted, which is easier to read across the row than a check
+/// alone.
 struct PrayerCard: View {
     var snapshot: PrayerSnapshot
     var place: String
@@ -18,17 +25,13 @@ struct PrayerCard: View {
             VStack(alignment: .leading, spacing: 8) {
                 header
 
-                HStack(spacing: 4) {
+                HStack(spacing: compact ? 4 : 6) {
                     ForEach(snapshot.times) { time in
-                        column(for: time)
+                        cell(for: time)
                     }
                 }
 
                 Spacer(minLength: 0)
-
-                if !compact {
-                    footer
-                }
             }
         }
     }
@@ -42,20 +45,27 @@ struct PrayerCard: View {
                 lineWidth: compact ? 4 : 5
             )
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(nextLine)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(IslandAccent.green)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-
-                Text(passedLine)
-                    .font(.system(size: 9))
-                    .foregroundStyle(palette.tertiaryText)
-                    .lineLimit(1)
-            }
+            Text(nextLine)
+                .font(.system(size: compact ? 11 : 13, weight: .semibold))
+                .foregroundStyle(IslandAccent.green)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
 
             Spacer(minLength: 0)
+
+            // The city the times belong to, at the far end of the header, so the
+            // card never has a wide empty half and the label travels with the
+            // numbers it explains.
+            HStack(spacing: 3) {
+                Image(systemName: "location.fill")
+                    .font(.system(size: 8, weight: .semibold))
+
+                Text(place)
+                    .font(.system(size: 9, weight: .medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .foregroundStyle(palette.tertiaryText)
         }
     }
 
@@ -64,29 +74,8 @@ struct PrayerCard: View {
         return "\(snapshot.nextName) بعد \(snapshot.remaining)"
     }
 
-    private var passedLine: String {
-        "\(ArabicDateFormat.arabicDigits(snapshot.passedCount)) من \(ArabicDateFormat.arabicDigits(snapshot.total))"
-    }
-
-    private var footer: some View {
-        HStack(spacing: 4) {
-            Image(systemName: "location.fill")
-                .font(.system(size: 8, weight: .semibold))
-
-            Text(place)
-                .font(.system(size: 9, weight: .medium))
-
-            Spacer(minLength: 0)
-
-            Text("حساب فلكي")
-                .font(.system(size: 9))
-                .foregroundStyle(palette.tertiaryText)
-        }
-        .foregroundStyle(palette.secondaryText)
-    }
-
-    private func column(for time: PrayerTime) -> some View {
-        VStack(spacing: 4) {
+    private func cell(for time: PrayerTime) -> some View {
+        VStack(spacing: compact ? 4 : 5) {
             ZStack {
                 Circle()
                     .fill(time.hasPassed ? IslandAccent.green : Color.clear)
@@ -100,20 +89,30 @@ struct PrayerCard: View {
                         .foregroundStyle(Color.black)
                 }
             }
-            .frame(width: 16, height: 16)
+            .frame(width: compact ? 16 : 18, height: compact ? 16 : 18)
 
             Text(time.name)
-                .font(.system(size: 9, weight: .medium))
-                .foregroundStyle(palette.secondaryText)
+                .font(.system(size: compact ? 9 : 10, weight: .medium))
+                .foregroundStyle(time.hasPassed ? IslandAccent.green : palette.secondaryText)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
 
             Text(time.time)
-                .font(.system(size: 9, weight: .semibold))
+                .font(.system(size: compact ? 9 : 11, weight: .semibold))
+                .monospacedDigit()
                 .foregroundStyle(time.hasPassed ? palette.primaryText : palette.secondaryText)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity)
+        .padding(.vertical, compact ? 5 : 7)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(time.hasPassed ? IslandAccent.green.opacity(0.10) : palette.cardFill)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .stroke(time.hasPassed ? Color.clear : palette.hairline, lineWidth: 1)
+        )
     }
 }
