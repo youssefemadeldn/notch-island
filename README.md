@@ -97,7 +97,10 @@ recomputed only when the calendar day changes. The Hijri date uses the Umm
 al-Qura calendar with Arabic month names and Arabic-Indic digits.
 
 **Player.** Still a fixed track, and it says so. The middle transport button
-toggles play and pause, and the header follows it.
+toggles play and pause, and the header follows it. The skip arrows follow the
+layout direction rather than being flipped by hand: in Arabic the rightmost
+button is previous and points right, the leftmost is next and points left, which
+is the direction the progress bar fills in.
 
 ---
 
@@ -136,6 +139,7 @@ Habit history is capped at the last 60 days, so the file stays small forever.
 | `HabitReducerTests` | tap up to target, tap past it, zero target, history pruning, streak with and without today, the seven dots and bars |
 | `PersistenceTests` | round trip through the real file, first launch, damaged file kept, newer version refused, unwritable folder, stats from the stored list |
 | `HijriDateTests` | 27 December 2026 against the Umm al-Qura reference (18 Rajab 1448), and that the month walks forward a day at a time |
+| `TransportGlyphTests` | the transport arrows point the way they move in both layout directions |
 
 ---
 
@@ -157,6 +161,7 @@ NotchIsland/
   Model/Palette.swift                the one dark surface, accents, animation timing
   Model/DateFormatting.swift         Arabic digits, clock, dates, countdown
   Model/DayKey.swift                 "2026-12-27" day keys, sortable as strings
+  Model/TransportGlyph.swift         which way the skip arrows point, per layout direction
   Model/PrayerMath.swift             the solar maths, no dates, no UI
   Model/PrayerSchedule.swift         a day of times, the next prayer, the card's state
   Model/Tasks.swift                  TaskItem, the task rules, the two numbers
@@ -178,6 +183,7 @@ Tests/
   HijriDateTests.swift
   TaskReducerTests.swift
   HabitReducerTests.swift
+  TransportGlyphTests.swift
   PersistenceTests.swift
 ```
 

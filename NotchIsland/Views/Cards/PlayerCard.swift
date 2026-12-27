@@ -12,6 +12,10 @@ struct PlayerCard: View {
     var compact: Bool
     var onTap: (() -> Void)? = nil
 
+    /// The island is right-to-left, and the arrows follow it rather than being
+    /// flipped by hand. See `TransportGlyph`.
+    @Environment(\.layoutDirection) private var layoutDirection
+
     private var palette: Palette { Palette.island }
 
     var body: some View {
@@ -40,7 +44,7 @@ struct PlayerCard: View {
                 progressRow
 
                 HStack(spacing: 16) {
-                    Image(systemName: "backward.fill")
+                    Image(systemName: TransportGlyph.previous(in: layoutDirection))
                         .foregroundStyle(palette.tertiaryText)
 
                     Button(action: onTogglePlayback) {
@@ -54,7 +58,7 @@ struct PlayerCard: View {
                     .buttonStyle(.plain)
                     .help(isPlaying ? "إيقاف مؤقت" : "تشغيل")
 
-                    Image(systemName: "forward.fill")
+                    Image(systemName: TransportGlyph.next(in: layoutDirection))
                         .foregroundStyle(palette.tertiaryText)
                 }
                 .font(.system(size: 11, weight: .semibold))
