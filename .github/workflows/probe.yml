@@ -1,0 +1,14 @@
+name: Probe
+on:
+  push:
+    paths:
+      - ".github/workflows/probe.yml"
+  workflow_dispatch:
+
+jobs:
+  probe-macos:
+    runs-on: macos-14
+    timeout-minutes: 10
+    steps:
+      - name: Say hello
+        run: echo "macos probe ok"; sw_vers; xcodebuild -version
